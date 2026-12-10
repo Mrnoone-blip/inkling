@@ -33,6 +33,26 @@ const SANS = "'Space Grotesk', 'Avenir Next', 'Segoe UI', system-ui, sans-serif"
 function springIn(t, delay) { const x = Math.max(0, t - delay); return 1 - Math.exp(-5 * x) * Math.cos(9 * x); }
 function fadeIn(t, delay, dur) { return Math.max(0, Math.min(1, (t - delay) / (dur || 0.45))); }
 function setTrack(px) { try { ctx.letterSpacing = px + 'px'; } catch (e) {} }
+function hexRgb(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+function mixRgb(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+function rgba(c, a) { return 'rgba(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ',' + a + ')'; }
+/* atmosphere stages: deep ink blue -> violet -> fever ember, driven by distance */
+const STAGES = [
+  { top: hexRgb('#07070d'), bot: hexRgb('#0e0e19'), glow: hexRgb('#5b8cff') },
+  { top: hexRgb('#0d081d'), bot: hexRgb('#1b0f38'), glow: hexRgb('#8b5cf6') },
+  { top: hexRgb('#190b14'), bot: hexRgb('#31131f'), glow: hexRgb('#f08030') },
+];
+function stageCols() {
+  const t = Math.min(1, S.dist / 42000) * 2;
+  const i = Math.min(1, Math.floor(t));
+  const f = Math.min(1, t - i);
+  const e = f * f * (3 - 2 * f);
+  return {
+    top: mixRgb(STAGES[i].top, STAGES[i + 1].top, e),
+    bot: mixRgb(STAGES[i].bot, STAGES[i + 1].bot, e),
+    glow: mixRgb(STAGES[i].glow, STAGES[i + 1].glow, e),
+  };
+}
 
 // procedural paper grain, generated once
 let grainPat = null;
@@ -124,7 +144,7 @@ const P = {
   dashT: 0, dashCD: 0, ink: INK_MAX,
   sx: 1, sy: 1,
 };
-let plats = [], floats = [], punct = [], particles = [], trail = [], popups = [];
+let plats = [], floats = [], punct = [], particles = [], trail = [], popups = [], rings = [], titleParts = [];
 try { S.best = parseInt(localStorage.getItem('inkling_runner_best') || '0', 10) || 0; } catch (e) {}
 
 /* ---------- generator ---------- */
@@ -210,7 +230,8 @@ function genChunk() {
 
 /* ---------- run lifecycle ---------- */
 function newRun() {
-  plats = []; floats = []; punct = []; particles = []; trail = []; popups = [];
+  plats = []; floats = []; punct = []; particles = []; trail = []; popups = []; rings = [];
+  S.flash = 0;
   nextX = 60; curY = 520; introI = 0; platCount = 0; prevGap = 0;
   P.x = 80; P.y = 470; P.vx = 0; P.vy = 0;
   P.ink = INK_MAX; P.dashT = 0; P.dashCD = 0;
@@ -380,6 +401,8 @@ function step(dt) {
       if (Math.abs(P.x + P.w / 2 - (L.x + 8)) < 26 && Math.abs(P.y + P.h / 2 - cy) < 30) {
         L.got = true; P.ink = Math.min(INK_MAX, P.ink + ABSORB);
         sfx.absorb();
+        rings.push({ x: L.x + 8, y: cy, life: 0.45, maxL: 0.45, max: 30 });
+        S.flash = Math.min(0.5, (S.flash || 0) + 0.08);
         burst(L.x + 8, cy, 6, COL.paper, 100);
         popup(L.x, cy - 14, '+' + ABSORB, COL.paper);
       }
@@ -389,6 +412,8 @@ function step(dt) {
       f.done = true; S.words++;
       P.ink = Math.min(INK_MAX, P.ink + WORD_BONUS);
       sfx.word();
+      rings.push({ x: P.x + P.w / 2, y: P.y + P.h / 2, life: 0.6, maxL: 0.6, max: 72 });
+      S.flash = Math.min(0.5, (S.flash || 0) + 0.22);
       popup(P.x + P.w / 2, P.y - 20, '"' + f.word + '" +' + WORD_BONUS, COL.inkHi);
       burst(P.x + P.w / 2, P.y, 14, COL.inkHi, 160);
     }
@@ -402,6 +427,7 @@ function step(dt) {
       P.vy = -1300; P.grounded = false;
       sfx.launch();
       S.shake = Math.max(S.shake, 2);
+      rings.push({ x: c.x, y: c.y, life: 0.5, maxL: 0.5, max: 54 });
       burst(c.x, c.y, 16, COL.paper, 200);
       popup(c.x, c.y - 24, '!', COL.paper);
     } else if (c.kind === ';' && !c.hit && dx * dx + dy * dy < 30 * 30) {
@@ -431,6 +457,8 @@ function step(dt) {
   }
   for (const t of trail) t.life -= dt;
   trail = trail.filter(t => t.life > 0);
+  for (const r of rings) r.life -= dt;
+  rings = rings.filter(r => r.life > 0);
   for (const pt of particles) { pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 500 * dt; pt.life -= dt; }
   particles = particles.filter(pt => pt.life > 0);
   for (const p of popups) { p.y -= 40 * dt; p.life -= dt * 0.8; }
@@ -456,28 +484,52 @@ function groundScreenY() { return H * 0.62; }
 
 function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const sc = stageCols();
   const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, COL.bg0); g.addColorStop(1, COL.bg1);
+  g.addColorStop(0, rgba(sc.top, 1)); g.addColorStop(1, rgba(sc.bot, 1));
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // atmosphere: breathing horizon glow, tinted by stage
+  const gy = groundScreenY();
+  const breathe = 0.10 + Math.min(0.08, S.speed / 380 * 0.08) + Math.sin(S.time * 0.8) * 0.015 + (S.mode === 'title' ? 0.05 : 0);
+  const ag = ctx.createRadialGradient(W * 0.5, gy, 40, W * 0.5, gy, Math.max(W, H) * 0.75);
+  ag.addColorStop(0, rgba(sc.glow, breathe)); ag.addColorStop(1, rgba(sc.glow, 0));
+  ctx.fillStyle = ag; ctx.fillRect(0, 0, W, H);
   if (grainPat) { ctx.fillStyle = grainPat; ctx.fillRect(0, 0, W, H); }
 
   const camX = S.cam.x;
   const yOff = groundScreenY() - 520 + ((Math.random() - 0.5) * S.shake);
   const shx = (Math.random() - 0.5) * S.shake;
 
-  ctx.save();
-  ctx.translate(-camX * 0.35, 0);
-  // parallax ghost words
-  ctx.font = '600 92px ' + SERIF;
-  ctx.fillStyle = 'rgba(244,236,221,0.04)';
-  const gw = ['story', 'ink', 'verse', 'draft', 'prose', 'rhyme'];
-  const tile = 700;
-  const start = Math.floor((camX * 0.35) / tile) - 1;
-  for (let i = 0; i < 6; i++) {
-    const k = start + i;
-    ctx.fillText(gw[((k % gw.length) + gw.length) % gw.length], k * tile, groundScreenY() - 180 - (i % 3) * 60);
+  // layered drifting parallax words, two depths
+  const gw = ['story', 'ink', 'verse', 'draft', 'prose', 'rhyme', 'fable', 'myth'];
+  const layers = [
+    { f: 0.16, size: 150, alpha: 0.05, tile: 900, drift: 14, ys: [-0.34, -0.02, -0.24] },
+    { f: 0.42, size: 66, alpha: 0.075, tile: 620, drift: 26, ys: [-0.12, -0.44, -0.2] },
+  ];
+  for (const L of layers) {
+    ctx.save();
+    ctx.translate(-camX * L.f, 0);
+    ctx.font = '600 ' + L.size + 'px ' + SERIF;
+    ctx.fillStyle = rgba(mixRgb(hexRgb('#f4ecdd'), sc.glow, 0.35), L.alpha);
+    const start = Math.floor((camX * L.f) / L.tile) - 1;
+    const n = Math.ceil(W / L.tile) + 2;
+    for (let i = 0; i < n; i++) {
+      const k = start + i;
+      const w = gw[((k % gw.length) + gw.length) % gw.length];
+      const y = gy + H * L.ys[((k % 3) + 3) % 3] + Math.sin(S.time * 0.35 + k * 1.7) * L.drift;
+      ctx.fillText(w, k * L.tile, y);
+    }
+    ctx.restore();
   }
-  ctx.restore();
+  // drifting ink motes
+  for (let i = 0; i < 24; i++) {
+    let px = (((i * 733 + 137) % 1000) / 1000 * (W + 120) - camX * 0.3) % (W + 120);
+    if (px < 0) px += W + 120;
+    const y = ((i * 389 + 61) % 1000) / 1000 * H + Math.sin(S.time * 0.5 + i) * 8;
+    const tw = 0.05 + 0.05 * (0.5 + 0.5 * Math.sin(S.time * (0.6 + (i % 5) * 0.23) + i * 2.1));
+    ctx.fillStyle = i % 3 ? 'rgba(244,236,221,' + tw.toFixed(3) + ')' : rgba(sc.glow, tw * 1.4);
+    ctx.beginPath(); ctx.arc(px, y, i % 4 === 0 ? 1.8 : 1.2, 0, Math.PI * 2); ctx.fill();
+  }
 
   ctx.save();
   ctx.translate(-camX + shx, yOff);
@@ -553,11 +605,32 @@ function draw() {
     setTrack(0);
   }
 
-  // trail
+  // light trail
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
   for (const t of trail) {
-    ctx.beginPath(); ctx.arc(t.x, t.y, t.w * (t.life / 0.5), 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(77,124,254,' + (t.life * 0.8) + ')';
+    const a = Math.min(1, t.life / 0.5);
+    ctx.beginPath(); ctx.arc(t.x, t.y, t.w * a + 1, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(77,124,254,' + (a * 0.55).toFixed(3) + ')';
     ctx.fill();
+    ctx.beginPath(); ctx.arc(t.x, t.y, t.w * 0.45 * a + 0.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(220,232,255,' + (a * 0.5).toFixed(3) + ')';
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // absorb rings
+  if (rings.length) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const r of rings) {
+      const p = 1 - r.life / r.maxL;
+      ctx.globalAlpha = (1 - p) * 0.55;
+      ctx.strokeStyle = COL.inkHi; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(r.x, r.y, 6 + r.max * p, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
   }
 
   // particles
@@ -571,6 +644,14 @@ function draw() {
   // the inkling
   if (S.mode === 'play' || S.mode === 'title' || S.mode === 'over') {
     const cx = P.x + P.w / 2;
+    // luminous halo
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const halo = ctx.createRadialGradient(cx, P.y + P.h / 2, 4, cx, P.y + P.h / 2, 72);
+    halo.addColorStop(0, 'rgba(91,140,255,0.34)'); halo.addColorStop(1, 'rgba(91,140,255,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(cx, P.y + P.h / 2, 72, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
     ctx.save();
     ctx.translate(cx, P.y + P.h);
     ctx.scale(P.sx, P.sy);
@@ -582,7 +663,7 @@ function draw() {
     const dg = ctx.createRadialGradient(cx - 4, P.y + 6, 2, cx, P.y + P.h * 0.5, P.h);
     dg.addColorStop(0, COL.inkHi); dg.addColorStop(0.55, COL.ink); dg.addColorStop(1, '#2c4fb8');
     ctx.fillStyle = dg;
-    ctx.shadowColor = COL.ink; ctx.shadowBlur = 20;
+    ctx.shadowColor = COL.ink; ctx.shadowBlur = 28;
     ctx.fill(); ctx.shadowBlur = 0;
     ctx.beginPath(); ctx.ellipse(cx - 3.5, P.y + P.h * 0.34, 3, 4.5, -0.3, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fill();
@@ -603,6 +684,33 @@ function draw() {
   drawHUD();
   if (S.mode === 'title') drawTitle();
   if (S.mode === 'over') drawOver();
+
+  // absorb flash
+  if (S.flash > 0) {
+    S.flash = Math.max(0, S.flash - 0.02);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = rgba(sc.glow, (S.flash * 0.12).toFixed(3));
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  // title splash particles (screen space)
+  if (titleParts.length) {
+    const dtp = Math.min(0.05, Math.max(0.001, S.time - (titleFx.pt || 0)));
+    titleFx.pt = S.time;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const p of titleParts) { p.x += p.vx * dtp; p.y += p.vy * dtp; p.vy += 620 * dtp; p.life -= dtp; }
+    titleParts = titleParts.filter(p => p.life > 0);
+    for (const p of titleParts) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+      ctx.fillStyle = 'rgba(140,175,255,0.85)';
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
 }
 
 function drawHUD() {
@@ -686,7 +794,7 @@ function drawDropGlyph(cx, by, size, alpha) {
 
 function drawTitle() {
   const t = S.modeT || 0;
-  ctx.fillStyle = 'rgba(7,7,13,0.5)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(7,7,13,0.42)'; ctx.fillRect(0, 0, W, H);
   ctx.textAlign = 'center';
   const cx = W / 2;
   const titleY = H * 0.34;
@@ -698,7 +806,23 @@ function drawTitle() {
     drawDropGlyph(cx, 24 + (titleY - 130) * (p * p), 13, 1);
   } else if (!titleFx.splashed) {
     titleFx.splashed = true;
+    titleFx.ringT = S.time;
+    titleFx.pt = S.time;
     burst(cx, titleY - 28, 22, COL.ink, 190);
+    for (let i = 0; i < 42; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 320;
+      titleParts.push({ x: cx, y: titleY - 24, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, r: 1 + Math.random() * 2.6, life: 0.7 + Math.random() * 0.5 });
+    }
+  }
+  // splash shockwave
+  if (titleFx.ringT) {
+    const rt = S.time - titleFx.ringT;
+    if (rt < 0.7) {
+      ctx.globalAlpha = (1 - rt / 0.7) * 0.6;
+      ctx.strokeStyle = COL.inkHi; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx, titleY - 20, 20 + rt * 420, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else titleFx.ringT = 0;
   }
 
   // overline
@@ -841,7 +965,7 @@ function frame(now) {
   }
   if (S.mode !== lastMode) {
     lastMode = S.mode; S.modeT = 0;
-    if (S.mode === 'title') titleFx.splashed = false;
+    if (S.mode === 'title') { titleFx.splashed = false; titleFx.ringT = 0; }
   }
   S.modeT = (S.modeT || 0) + dt;
   acc += dt * scale;
