@@ -20,13 +20,33 @@ window.addEventListener('resize', resize);
 resize();
 
 const COL = {
-  bg0: '#0a0a12', bg1: '#12121e',
-  paper: '#f2ead8', paperDim: 'rgba(242,234,216,0.38)',
-  ink: '#4d7cfe', inkHi: '#8fb0ff', red: '#e04b4b',
-  faint: 'rgba(242,234,216,0.07)',
+  bg0: '#07070d', bg1: '#0e0e19',
+  paper: '#f4ecdd', paperDim: 'rgba(244,236,221,0.4)',
+  ink: '#5b8cff', inkHi: '#a8c1ff', red: '#e14b4b',
+  faint: 'rgba(244,236,221,0.055)',
+  glass: 'rgba(16,16,28,0.78)', glassEdge: 'rgba(244,236,221,0.14)',
 };
-const SERIF = "Georgia, 'Times New Roman', serif";
-const SANS = "'Avenir Next','Segoe UI',system-ui,sans-serif";
+const SERIF = "'Fraunces Display', Georgia, 'Times New Roman', serif";
+const SANS = "'Space Grotesk', 'Avenir Next', 'Segoe UI', system-ui, sans-serif";
+
+/* ---------- ui motion helpers ---------- */
+function springIn(t, delay) { const x = Math.max(0, t - delay); return 1 - Math.exp(-5 * x) * Math.cos(9 * x); }
+function fadeIn(t, delay, dur) { return Math.max(0, Math.min(1, (t - delay) / (dur || 0.45))); }
+function setTrack(px) { try { ctx.letterSpacing = px + 'px'; } catch (e) {} }
+
+// procedural paper grain, generated once
+let grainPat = null;
+try {
+  const gc0 = document.createElement('canvas'); gc0.width = gc0.height = 128;
+  const g2 = gc0.getContext('2d');
+  const img = g2.createImageData(128, 128);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = 200 + ((Math.random() * 55) | 0);
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 13;
+  }
+  g2.putImageData(img, 0, 0);
+  grainPat = ctx.createPattern(gc0, 'repeat');
+} catch (e) { grainPat = null; }
 
 /* tuning - spec numbers where the spec owns them */
 const GRAV = 2100, APEX_GRAV = 0.85, FALL_CLAMP = 900;
@@ -116,9 +136,9 @@ function phase() {
   if (x < 12000) return 2;  // real gaps, launchers
   return 3;                 // dash gaps, everything
 }
-function measure(ch, size) { ctx.font = '700 ' + size + 'px ' + SERIF; return ctx.measureText(ch).width; }
+function measure(ch, size) { ctx.font = '600 ' + size + 'px ' + SERIF; return ctx.measureText(ch).width; }
 function makePlat(word, x, y) {
-  ctx.font = '700 ' + FS + 'px ' + SERIF;
+  ctx.font = '600 ' + FS + 'px ' + SERIF;
   const p = { word, x, y, letters: [], wob: 0, wobV: 0 };
   let cx = x;
   for (const ch of word) {
@@ -394,7 +414,7 @@ function step(dt) {
   }
 
   // death
-  if (P.y > 900 || P.ink <= 0) { P.ink = Math.max(0, P.ink); die(); }
+  if (P.y > 900 || P.ink <= 0) { S.deathBy = P.ink <= 0 ? 'ink' : 'fall'; P.ink = Math.max(0, P.ink); die(); }
 
   // squash & stretch spring
   P.sx += (1 - P.sx) * Math.min(1, 14 * dt);
@@ -439,6 +459,7 @@ function draw() {
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, COL.bg0); g.addColorStop(1, COL.bg1);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (grainPat) { ctx.fillStyle = grainPat; ctx.fillRect(0, 0, W, H); }
 
   const camX = S.cam.x;
   const yOff = groundScreenY() - 520 + ((Math.random() - 0.5) * S.shake);
@@ -447,8 +468,8 @@ function draw() {
   ctx.save();
   ctx.translate(-camX * 0.35, 0);
   // parallax ghost words
-  ctx.font = '700 90px ' + SERIF;
-  ctx.fillStyle = 'rgba(242,234,216,0.045)';
+  ctx.font = '600 92px ' + SERIF;
+  ctx.fillStyle = 'rgba(244,236,221,0.04)';
   const gw = ['story', 'ink', 'verse', 'draft', 'prose', 'rhyme'];
   const tile = 700;
   const start = Math.floor((camX * 0.35) / tile) - 1;
@@ -468,7 +489,7 @@ function draw() {
   }
 
   // terrain words
-  ctx.font = '700 ' + FS + 'px ' + SERIF;
+  ctx.font = '600 ' + FS + 'px ' + SERIF;
   for (const p of plats) {
     if (p.x + p.w < camX - 40 || p.x > camX + W + 40) continue;
     ctx.save();
@@ -477,14 +498,14 @@ function draw() {
     ctx.rotate(p.wob * 0.02);
     ctx.translate(-midX, -p.y);
     ctx.fillStyle = p.alt ? COL.paper : 'rgba(242,234,216,0.6)';
-    ctx.shadowColor = 'rgba(242,234,216,0.35)'; ctx.shadowBlur = 8;
+    ctx.shadowColor = 'rgba(244,236,221,0.28)'; ctx.shadowBlur = 10;
     for (const L of p.letters) ctx.fillText(L.ch, L.x, L.base);
     ctx.shadowBlur = 0;
     ctx.restore();
   }
 
   // float letters
-  ctx.font = '700 26px ' + SERIF;
+  ctx.font = '600 26px ' + SERIF;
   for (const f of floats) {
     for (const L of f.letters) {
       if (L.got || L.x < camX - 40 || L.x > camX + W + 40) continue;
@@ -502,12 +523,12 @@ function draw() {
     const bob = Math.sin(S.time * 2.5 + c.x) * 3;
     ctx.textAlign = 'center';
     if (c.kind === '!') {
-      ctx.font = '700 38px ' + SERIF;
+      ctx.font = '600 38px ' + SERIF;
       ctx.fillStyle = c.used ? COL.paperDim : COL.paper;
       ctx.shadowColor = '#fff'; ctx.shadowBlur = c.used ? 0 : 16;
       ctx.fillText('!', c.x, c.y + bob);
     } else {
-      ctx.font = '700 34px ' + SERIF;
+      ctx.font = '600 34px ' + SERIF;
       ctx.fillStyle = c.hit ? COL.paperDim : COL.inkHi;
       ctx.shadowColor = COL.ink; ctx.shadowBlur = c.hit ? 4 : 14;
       ctx.fillText(';', c.x, c.y + bob);
@@ -517,9 +538,19 @@ function draw() {
 
   // dash-gap hint
   if (S.hintDash && S.mode === 'play') {
-    ctx.font = '400 18px ' + SANS;
-    ctx.fillStyle = 'rgba(242,234,216,0.55)';
-    ctx.fillText('double-tap to dash', P.x - 60, 330);
+    const hy = 330;
+    ctx.font = '500 12px ' + SANS;
+    setTrack(2);
+    const label = 'DOUBLE-TAP IN AIR TO DASH';
+    const tw = ctx.measureText(label).width;
+    ctx.fillStyle = COL.glass;
+    ctx.strokeStyle = COL.glassEdge; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(P.x + P.w / 2 - tw / 2 - 12, hy - 20, tw + 24, 28, 14); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(244,236,221,0.85)';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, P.x + P.w / 2, hy - 2);
+    ctx.textAlign = 'left';
+    setTrack(0);
   }
 
   // trail
@@ -548,16 +579,18 @@ function draw() {
     ctx.moveTo(cx, P.y - 6);
     ctx.quadraticCurveTo(P.x + P.w + 4, P.y + P.h * 0.5, cx, P.y + P.h);
     ctx.quadraticCurveTo(P.x - 4, P.y + P.h * 0.5, cx, P.y - 6);
-    ctx.fillStyle = COL.ink;
-    ctx.shadowColor = COL.ink; ctx.shadowBlur = 18;
+    const dg = ctx.createRadialGradient(cx - 4, P.y + 6, 2, cx, P.y + P.h * 0.5, P.h);
+    dg.addColorStop(0, COL.inkHi); dg.addColorStop(0.55, COL.ink); dg.addColorStop(1, '#2c4fb8');
+    ctx.fillStyle = dg;
+    ctx.shadowColor = COL.ink; ctx.shadowBlur = 20;
     ctx.fill(); ctx.shadowBlur = 0;
-    ctx.beginPath(); ctx.arc(cx - 3, P.y + P.h * 0.4, 3.5, 0, Math.PI * 2);
-    ctx.fillStyle = COL.inkHi; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx - 3.5, P.y + P.h * 0.34, 3, 4.5, -0.3, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fill();
     ctx.restore();
   }
 
   // popups
-  ctx.font = '700 16px ' + SANS;
+  ctx.font = '600 13px ' + SANS;
   for (const p of popups) {
     ctx.globalAlpha = Math.min(1, p.life * 2);
     ctx.fillStyle = p.col;
@@ -573,79 +606,218 @@ function draw() {
 }
 
 function drawHUD() {
-  // quill ink gauge
-  const gx = 22, gy = 22, gw = 140, gh = 14;
-  ctx.save();
-  ctx.fillStyle = 'rgba(242,234,216,0.12)';
-  ctx.beginPath(); ctx.roundRect(gx, gy, gw, gh, 7); ctx.fill();
   const frac = P.ink / INK_MAX;
   const low = P.ink < 25;
-  ctx.fillStyle = low ? COL.red : COL.ink;
-  ctx.shadowColor = low ? COL.red : COL.ink; ctx.shadowBlur = low ? 14 : 8;
-  if (frac > 0) { ctx.beginPath(); ctx.roundRect(gx, gy, Math.max(gh, gw * frac), gh, 7); ctx.fill(); }
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = COL.paper;
-  ctx.beginPath();
-  ctx.moveTo(gx + gw + 6, gy + gh / 2);
-  ctx.lineTo(gx + gw + 16, gy + 2);
-  ctx.lineTo(gx + gw + 16, gy + gh - 2);
-  ctx.closePath(); ctx.fill();
+
+  // ink gauge: small-caps label over a slim bar
+  const gx = 20, gy = 30, gw = 128, gh = 7;
+  ctx.save();
+  ctx.font = '500 9px ' + SANS;
+  setTrack(2.5);
+  ctx.fillStyle = 'rgba(244,236,221,0.45)';
+  ctx.fillText('INK', gx, gy - 9);
+  setTrack(0);
+  ctx.fillStyle = 'rgba(244,236,221,0.1)';
+  ctx.beginPath(); ctx.roundRect(gx, gy, gw, gh, gh / 2); ctx.fill();
+  if (frac > 0) {
+    const fg = ctx.createLinearGradient(gx, 0, gx + gw, 0);
+    if (low) { fg.addColorStop(0, COL.red); fg.addColorStop(1, '#ff7a6b'); }
+    else { fg.addColorStop(0, COL.ink); fg.addColorStop(1, COL.inkHi); }
+    ctx.fillStyle = fg;
+    ctx.shadowColor = low ? COL.red : COL.ink;
+    ctx.shadowBlur = low ? 12 + Math.sin(S.time * 8) * 5 : 7;
+    ctx.beginPath(); ctx.roundRect(gx, gy, Math.max(gh, gw * frac), gh, gh / 2); ctx.fill();
+    ctx.shadowBlur = 0;
+  }
   ctx.restore();
 
-  // score
+  // distance, centered, tabular
   ctx.textAlign = 'center';
-  ctx.font = '700 24px ' + SANS;
+  ctx.font = '600 21px ' + SANS;
   ctx.fillStyle = COL.paper;
-  ctx.fillText(Math.floor(S.dist / 40) + 'm', W / 2, 40);
-  ctx.font = '400 12px ' + SANS; ctx.fillStyle = COL.paperDim;
-  if (S.words) ctx.fillText(S.words + (S.words === 1 ? ' word' : ' words'), W / 2, 58);
+  const dist = Math.floor(S.dist / 40);
+  const num = String(dist);
+  const nw = ctx.measureText(num).width;
+  ctx.fillText(num, W / 2 - 8, 38);
+  ctx.font = '500 10px ' + SANS;
+  ctx.fillStyle = 'rgba(244,236,221,0.5)';
+  setTrack(2);
+  ctx.fillText('M', W / 2 - 8 + nw / 2 + 9, 38);
+  if (S.words) {
+    ctx.fillText(S.words + (S.words === 1 ? ' WORD' : ' WORDS'), W / 2, 55);
+  }
+  setTrack(0);
   ctx.textAlign = 'left';
 
-  // mute
+  // mute: glass circle with an eighth note
   const m = muteBtnRect();
-  ctx.globalAlpha = 0.6;
-  ctx.fillStyle = COL.paper;
-  ctx.font = '700 18px ' + SANS; ctx.textAlign = 'center';
-  ctx.fillText(muted ? '×)' : '♪', m.x, m.y + 6);
-  ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+  ctx.save();
+  ctx.fillStyle = 'rgba(244,236,221,0.06)';
+  ctx.strokeStyle = COL.glassEdge; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(m.x, m.y, m.r - 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = ctx.fillStyle = muted ? 'rgba(244,236,221,0.3)' : 'rgba(244,236,221,0.85)';
+  ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.ellipse(m.x - 3.5, m.y + 4.5, 2.6, 2, -0.35, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(m.x - 1, m.y + 3.5); ctx.lineTo(m.x - 1, m.y - 5.5);
+  ctx.quadraticCurveTo(m.x + 5.5, m.y - 4, m.x + 4.5, m.y + 1); ctx.stroke();
+  if (muted) {
+    ctx.strokeStyle = 'rgba(244,236,221,0.5)';
+    ctx.beginPath(); ctx.moveTo(m.x - 8, m.y - 8); ctx.lineTo(m.x + 8, m.y + 8); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+const titleFx = { splashed: false };
+
+function drawDropGlyph(cx, by, size, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  ctx.moveTo(cx, by - size * 1.6);
+  ctx.quadraticCurveTo(cx + size, by - size * 0.4, cx, by);
+  ctx.quadraticCurveTo(cx - size, by - size * 0.4, cx, by - size * 1.6);
+  const dg = ctx.createRadialGradient(cx - size * 0.3, by - size, 1, cx, by - size * 0.6, size * 1.7);
+  dg.addColorStop(0, COL.inkHi); dg.addColorStop(0.6, COL.ink); dg.addColorStop(1, '#2c4fb8');
+  ctx.fillStyle = dg;
+  ctx.shadowColor = COL.ink; ctx.shadowBlur = 16;
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawTitle() {
-  ctx.fillStyle = 'rgba(10,10,18,0.45)'; ctx.fillRect(0, 0, W, H);
+  const t = S.modeT || 0;
+  ctx.fillStyle = 'rgba(7,7,13,0.5)'; ctx.fillRect(0, 0, W, H);
   ctx.textAlign = 'center';
-  ctx.font = '700 56px ' + SERIF;
+  const cx = W / 2;
+  const titleY = H * 0.34;
+  const ts = Math.max(46, Math.min(84, W * 0.15));
+
+  // intro: a drop falls, then splashes into the title
+  if (t < 0.55) {
+    const p = Math.min(1, t / 0.45);
+    drawDropGlyph(cx, 24 + (titleY - 130) * (p * p), 13, 1);
+  } else if (!titleFx.splashed) {
+    titleFx.splashed = true;
+    burst(cx, titleY - 28, 22, COL.ink, 190);
+  }
+
+  // overline
+  ctx.globalAlpha = fadeIn(t, 0.5);
+  ctx.font = '500 11px ' + SANS;
+  setTrack(3.5);
+  ctx.fillStyle = 'rgba(244,236,221,0.55)';
+  ctx.fillText('A DROP OF INK IN A WORLD MADE OF WORDS', cx, titleY - 64);
+  setTrack(0);
+
+  // wordmark with spring entrance; the period is the ink
+  const sc = Math.max(0.01, springIn(t, 0.55));
+  ctx.save();
+  ctx.translate(cx, titleY);
+  ctx.scale(sc, sc);
+  ctx.font = '600 ' + ts + 'px ' + SERIF;
+  const ww = ctx.measureText('Inkling').width;
+  const pw = ctx.measureText('.').width;
+  const totalW = ww + pw;
+  ctx.shadowColor = 'rgba(244,236,221,0.3)'; ctx.shadowBlur = 26;
   ctx.fillStyle = COL.paper;
-  ctx.shadowColor = 'rgba(242,234,216,0.6)'; ctx.shadowBlur = 18;
-  ctx.fillText('INKLING', W / 2, H * 0.36);
+  ctx.fillText('Inkling', -totalW / 2 + ww / 2, 0);
   ctx.shadowBlur = 0;
-  ctx.font = '400 18px ' + SANS; ctx.fillStyle = COL.paperDim;
-  ctx.fillText('a drop of ink in a world made of words', W / 2, H * 0.36 + 34);
-  const a = 0.55 + Math.sin(S.time * 3) * 0.35;
-  ctx.globalAlpha = a;
-  ctx.font = '600 20px ' + SANS; ctx.fillStyle = COL.paper;
-  ctx.fillText('tap to run', W / 2, H * 0.50);
+  ctx.fillStyle = COL.ink;
+  ctx.fillText('.', -totalW / 2 + ww + pw / 2, 0);
+  ctx.restore();
+
+  // hairline rule
+  ctx.globalAlpha = fadeIn(t, 0.8) * 0.5;
+  ctx.strokeStyle = COL.paper; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cx - 56, titleY + 30); ctx.lineTo(cx + 56, titleY + 30); ctx.stroke();
+
+  // cta pill
+  const py = H * 0.54;
+  const pulse = 1 + Math.sin(S.time * 2.6) * 0.025;
+  const pa = 0.6 + Math.sin(S.time * 2.6) * 0.3;
+  ctx.globalAlpha = fadeIn(t, 0.95) * pa;
+  ctx.font = '600 14px ' + SANS;
+  setTrack(3);
+  const label = 'TAP TO RUN';
+  const lw = ctx.measureText(label).width + 27;
+  ctx.save();
+  ctx.translate(cx, py); ctx.scale(pulse, pulse);
+  ctx.fillStyle = 'rgba(91,140,255,0.13)';
+  ctx.strokeStyle = 'rgba(91,140,255,0.55)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect(-lw / 2 - 22, -19, lw + 44, 38, 19); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = COL.paper;
+  ctx.fillText(label, 0, 5);
+  ctx.restore();
+  setTrack(0);
+
+  // microcopy
+  ctx.globalAlpha = fadeIn(t, 1.1) * 0.62;
+  ctx.font = '400 10.5px ' + SANS;
+  setTrack(2);
+  ctx.fillStyle = COL.paper;
+  ctx.fillText('TAP TO JUMP   \u00b7   HOLD FOR HIGHER   \u00b7   DOUBLE-TAP IN AIR TO DASH', cx, py + 48);
+  ctx.fillText('INK IS LIFE   \u00b7   ABSORB LETTERS   \u00b7   DON\'T RUN DRY', cx, py + 68);
+  if (S.best) ctx.fillText('BEST ' + S.best, cx, py + 96);
+  setTrack(0);
   ctx.globalAlpha = 1;
-  ctx.font = '400 14px ' + SANS; ctx.fillStyle = COL.paperDim;
-  ctx.fillText('tap = jump · hold = higher · double-tap = dash', W / 2, H * 0.50 + 28);
-  ctx.fillText('ink is life - absorb letters, don\'t run dry', W / 2, H * 0.50 + 48);
-  if (S.best) ctx.fillText('best ' + S.best, W / 2, H * 0.50 + 70);
   ctx.textAlign = 'left';
 }
 
 function drawOver() {
-  ctx.fillStyle = 'rgba(10,10,18,0.72)'; ctx.fillRect(0, 0, W, H);
+  const t = S.modeT || 0;
+  ctx.fillStyle = 'rgba(7,7,13,' + (0.72 * fadeIn(t, 0, 0.4)).toFixed(3) + ')';
+  ctx.fillRect(0, 0, W, H);
+  const cx = W / 2;
+  const pw = Math.min(380, W - 40), ph = 262;
+  const px = cx - pw / 2, py = H * 0.5 - ph / 2 - 20;
+  const sc = Math.max(0.01, springIn(t, 0.06));
+  ctx.save();
+  ctx.translate(cx, py + ph / 2); ctx.scale(sc, sc); ctx.translate(-cx, -(py + ph / 2));
+
+  // glass panel
+  ctx.fillStyle = COL.glass;
+  ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 42; ctx.shadowOffsetY = 18;
+  ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 20); ctx.fill();
+  ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = COL.glassEdge; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 20); ctx.stroke();
+
   ctx.textAlign = 'center';
-  ctx.font = '700 44px ' + SERIF;
+  ctx.font = '600 31px ' + SERIF;
   ctx.fillStyle = COL.paper;
-  ctx.shadowColor = 'rgba(242,234,216,0.6)'; ctx.shadowBlur = 16;
-  ctx.fillText('OUT OF INK', W / 2, H * 0.38);
-  ctx.shadowBlur = 0;
-  ctx.font = '400 18px ' + SANS; ctx.fillStyle = COL.paperDim;
-  ctx.fillText(Math.floor(S.dist / 40) + 'm  ·  ' + S.words + ' words absorbed', W / 2, H * 0.38 + 36);
-  ctx.font = '700 32px ' + SANS; ctx.fillStyle = COL.inkHi;
-  ctx.fillText('eloquence ' + S.score, W / 2, H * 0.38 + 76);
-  ctx.font = '400 15px ' + SANS; ctx.fillStyle = COL.paperDim;
-  ctx.fillText('best ' + S.best + '  ·  tap to run again', W / 2, H * 0.38 + 112);
+  ctx.fillText(S.deathBy === 'fall' ? 'Off the page.' : 'Out of ink.', cx, py + 56);
+
+  ctx.strokeStyle = 'rgba(244,236,221,0.16)';
+  ctx.beginPath(); ctx.moveTo(cx - 40, py + 76); ctx.lineTo(cx + 40, py + 76); ctx.stroke();
+
+  ctx.font = '600 42px ' + SANS;
+  ctx.fillStyle = COL.inkHi;
+  ctx.fillText(String(S.score), cx, py + 124);
+  ctx.font = '500 9px ' + SANS;
+  setTrack(3);
+  ctx.fillStyle = 'rgba(244,236,221,0.5)';
+  ctx.fillText('ELOQUENCE', cx, py + 143);
+
+  ctx.font = '500 11px ' + SANS;
+  setTrack(2);
+  ctx.fillStyle = 'rgba(244,236,221,0.75)';
+  const d = Math.floor(S.dist / 40) + ' M';
+  const wds = S.words + (S.words === 1 ? ' WORD' : ' WORDS');
+  ctx.fillText(d + '    \u00b7    ' + wds + '    \u00b7    BEST ' + S.best, cx, py + 174);
+
+  const pulse = 0.6 + Math.sin(S.time * 2.6) * 0.3;
+  ctx.globalAlpha = pulse;
+  ctx.font = '600 12px ' + SANS;
+  const label = 'TAP TO RUN AGAIN';
+  const lw = ctx.measureText(label).width + 22;
+  ctx.fillStyle = 'rgba(91,140,255,0.13)';
+  ctx.strokeStyle = 'rgba(91,140,255,0.55)';
+  ctx.beginPath(); ctx.roundRect(cx - lw / 2 - 20, py + 196, lw + 40, 34, 17); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = COL.paper;
+  ctx.fillText(label, cx, py + 217);
+  ctx.globalAlpha = 1;
+  setTrack(0);
+  ctx.restore();
   ctx.textAlign = 'left';
 }
 
@@ -653,6 +825,7 @@ function drawOver() {
 let last = performance.now(), acc = 0, hidden = false;
 document.addEventListener('visibilitychange', () => { hidden = document.hidden; last = performance.now(); });
 const STEP = 1 / 60;
+let lastMode = '';
 function frame(now) {
   requestAnimationFrame(frame);
   if (hidden) { last = now; return; }
@@ -666,6 +839,11 @@ function frame(now) {
       else if (S.mode === 'dying') gameOver();
     }
   }
+  if (S.mode !== lastMode) {
+    lastMode = S.mode; S.modeT = 0;
+    if (S.mode === 'title') titleFx.splashed = false;
+  }
+  S.modeT = (S.modeT || 0) + dt;
   acc += dt * scale;
   while (acc >= STEP) {
     acc -= STEP;
@@ -675,7 +853,14 @@ function frame(now) {
   draw();
 }
 
-/* title screen behind: build a world to look at */
-newRun(); S.mode = 'title';
-requestAnimationFrame(frame);
+/* boot: fonts first so terrain is measured in Fraunces, then lift the veil */
+function boot() {
+  newRun(); S.mode = 'title';
+  requestAnimationFrame(frame);
+  const veil = document.getElementById('veil');
+  if (veil && veil.style) { veil.style.opacity = '0'; setTimeout(() => veil.remove(), 700); }
+}
+if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+  Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1600))]).then(boot);
+} else boot();
 window.__inkling = { S, P, get plats() { return plats; }, get floats() { return floats; }, get punct() { return punct; }, tapDown, tapUp, newRun, step, revive, gameOver };
