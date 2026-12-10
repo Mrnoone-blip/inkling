@@ -2,21 +2,19 @@
 
 *A drop of living ink sprinting across a world made of words.*
 
-One-touch endless runner. The sentence is the ground, ink is life, and the
-page never ends. Same world as the INKLING platformer spec, rebuilt around a
-single thumb after the Stage 0 feel test.
+One-touch 3D endless runner. The sentence is the ground, ink is life, and the
+page never ends.
 
 ## Run it
 
 Open `index.html` in any modern browser, or serve the folder statically
-(e.g. `python3 -m http.server`). No build step, no dependencies, works offline
-after first load.
+(e.g. `python3 -m http.server`). No build step, works offline after first load.
 
 ## Controls
 
 - **Tap / Space:** jump (hold for higher, release to cut)
-- **Double-tap / Shift:** ink-dash (costs 8 ink, crosses wide gaps)
-- **M or the note icon:** mute
+- **Double-tap (airborne):** ink-dash (costs 8 ink, crosses wide gaps)
+- **The note icon:** mute
 - **R:** restart from the game-over screen
 
 ## The ink economy
@@ -25,34 +23,39 @@ after first load.
 - Absorb floating letters to refill: +4 per letter, +15 for a whole word.
 - At 0 ink you dissolve. A semicolon is a checkpoint: death after touching one
   revives you there with 50 ink, once.
-- Exclamation marks launch you. Periods are for later.
+- Exclamation marks launch you.
 
 ## Endless difficulty
 
-Speed and gap complexity ramp with distance, Tetris-style. The first stretch
-is flat and gapless; the first gaps are tiny; dash-wide gaps only appear deep
-into a run, sized just beyond jump reach at your current speed.
+Speed and gap complexity ramp with distance. The first stretch is flat and
+gapless; the first gaps are tiny; dash-wide gaps only appear deep into a run,
+sized just beyond jump reach at your current speed.
 
-## Design & fonts
+## Tech
 
-Typography-led ink-and-paper aesthetic: Fraunces (display serif) for the
-wordmark and terrain, Space Grotesk for HUD and labels. Both are OFL-licensed,
-self-hosted and subsetted (latin + punctuation) - no CDN calls, works offline.
-Glassmorphism panels, spring-based UI motion, procedural paper grain.
+- **Rendering:** Three.js r147 (`three.min.js`, MIT license,
+  https://github.com/mrdoob/three.js/blob/dev/LICENSE), self-hosted. Extruded
+  word-slab terrain with baked Fraunces textures on front and top faces,
+  PCFSoft shadows, fog, ACES filmic tone mapping, cinematic follow camera with
+  lean/sway/FOV kicks, parallax ghost-word field, particle trail/bursts and
+  absorb rings. HUD, title and death screens are DOM overlays.
+- **Gameplay:** fixed 60 Hz timestep, same one-thumb ink-economy runner logic
+  from the original Canvas build; the render layer only reads game state.
+- **Fonts:** Fraunces (display serif) + Space Grotesk, OFL-licensed,
+  embedded (license texts in `OFL-fraunces.txt`, `OFL-spacegrotesk.txt`).
+- **Audio:** procedural WebAudio (jump/absorb/dash/death + ambient pad). No
+  assets.
 
-Font licenses: embedded as base64 data URIs inside `index.html` (fully offline, no external requests); OFL license texts in `OFL-fraunces.txt` and `OFL-spacegrotesk.txt`.
+## Size
 
-## Size breakdown
-
-| Part    | Size     |
-| ------- | -------- |
-| index.html | ~1.7 KB |
-| game.js    | ~27 KB  |
-| fonts (2, subsetted woff2) | ~86 KB |
-| other assets | 0 (all procedural: text, vector, particles, WebAudio, grain) |
-| **total**  | **~115 KB** |
+| Part | Size |
+| ---- | ---- |
+| index.html (UI + embedded fonts) | ~124 KB |
+| game3d.js | ~35 KB |
+| three.min.js (r147) | ~608 KB |
+| **total** | **~0.8 MB** (well under 30 MB, zero external calls) |
 
 ## Performance
 
-Vanilla JS + Canvas 2D, fixed 60 Hz timestep, DPR capped at 2x, generated
+Pixel ratio capped at 1.75, one 1024px shadow map, pooled particles and rings,
 terrain pruned behind the camera, pauses when the tab is hidden.
