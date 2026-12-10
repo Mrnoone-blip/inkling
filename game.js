@@ -68,6 +68,9 @@ const LEVEL = {
     { t: 'wall jump up',   x: 790,  y: 330 },
     { t: 'shift to dash',  x: 1620, y: 390 },
   ],
+  checkpoints: [
+    { x: 1490, y: 396 },  // semicolon after the shaft, before the dash gap
+  ],
   exit: { x: 2610, y: 452 },
 };
 
@@ -104,6 +107,7 @@ const S = {
   mode: 'play', deaths: 0, time: 0, titleT: 0,
   slow: 0, completeT: 0, score: 0,
   cam: { x: 0, y: 0 }, shake: 0,
+  respawnAt: null,
 };
 const P = {
   x: 0, y: 0, vx: 0, vy: 0, w: 18, h: 24,
@@ -120,11 +124,13 @@ function spawn() {
   P.vx = 0; P.vy = 0; P.face = 1;
   P.ink = INK_MAX; P.dashT = 0; P.dashCD = 0;
   S.time = 0; S.mode = 'play'; S.titleT = 0;
+  S.respawnAt = null;
   particles = []; trail = []; popups = [];
   buildLevel();
 }
 function respawn() {
-  P.x = LEVEL.spawn.x; P.y = LEVEL.spawn.y;
+  const rp = S.respawnAt || LEVEL.spawn;
+  P.x = rp.x; P.y = rp.y;
   P.vx = 0; P.vy = 0; P.ink = 50;
   S.mode = 'play';
   particles = []; trail = [];
@@ -342,6 +348,16 @@ function step(dt) {
     }
   }
 
+  for (const c of LEVEL.checkpoints) {
+    const cdx = P.x + P.w / 2 - c.x, cdy = P.y + P.h / 2 - c.y;
+    if (!c.hit && cdx * cdx + cdy * cdy < 30 * 30) {
+      c.hit = true;
+      S.respawnAt = { x: c.x - 30, y: c.y - 60 };
+      popup(c.x, c.y - 24, 'checkpoint', COL.inkHi);
+      burst(c.x, c.y, 10, COL.inkHi, 120);
+    }
+  }
+
   const dx = P.x + P.w / 2 - LEVEL.exit.x, dy = P.y + P.h / 2 - LEVEL.exit.y;
   if (dx * dx + dy * dy < 34 * 34) complete();
 
@@ -419,6 +435,16 @@ function draw() {
       ctx.fillText(L.ch, L.x, L.y + bob);
       ctx.shadowBlur = 0;
     }
+  }
+
+  ctx.font = '700 34px ' + SERIF;
+  for (const c of LEVEL.checkpoints) {
+    const bob = Math.sin(S.time * 2 + c.x) * 3;
+    ctx.fillStyle = c.hit ? COL.paperDim : COL.inkHi;
+    ctx.shadowColor = COL.ink; ctx.shadowBlur = c.hit ? 4 : 14;
+    ctx.textAlign = 'center';
+    ctx.fillText(';', c.x, c.y + bob);
+    ctx.textAlign = 'left'; ctx.shadowBlur = 0;
   }
 
   const e = LEVEL.exit, pr = 10 + Math.sin(S.time * 3) * 2;
