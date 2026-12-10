@@ -517,7 +517,7 @@ const platGroups = new Map();
 function makePlatGroup(p) {
   const g = new THREE.Group();
   const wU = p.w * K, hU = LETTER_H * K;
-  const frontTex = faceTex(p.word, wU, hU, '#1b2550', p.alt ? '#f4ecdd' : '#e6dcc4', 'rgba(91,140,255,0.5)');
+  const frontTex = faceTex(p.word, wU, hU, '#141b40', p.alt ? '#f4ecdd' : '#e6dcc4', 'rgba(91,140,255,0.5)');
   const topTex = faceTex(p.word, wU, PLAT_D, '#e9e2d0', '#232c52', null);
   const front = new THREE.MeshStandardMaterial({ map: frontTex, roughness: 0.65 });
   const top = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.85 });
@@ -540,7 +540,7 @@ const dropPts = [
   new THREE.Vector2(0.15, 0.3), new THREE.Vector2(0.06, 0.44), new THREE.Vector2(0, 0.5),
 ];
 const dropMat = new THREE.MeshPhysicalMaterial({
-  color: '#3f6cff', emissive: '#4d7dff', emissiveIntensity: 0.45,
+  color: '#1e46c8', emissive: '#3d74ff', emissiveIntensity: 0.6,
   roughness: 0.22, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.15,
 });
 const dropMesh = new THREE.Mesh(new THREE.LatheGeometry(dropPts, 26), dropMat);
@@ -660,7 +660,7 @@ function sync3d(dt) {
   const fogC = mixRgb(sc.top, sc.bot, 0.25);
   scene.background.setRGB(sc.top[0] / 255, sc.top[1] / 255, sc.top[2] / 255);
   scene.fog.color.setRGB(fogC[0] / 255, fogC[1] / 255, fogC[2] / 255);
-  pageMat.color.setRGB(sc.bot[0] / 255 * 0.22, sc.bot[1] / 255 * 0.22, sc.bot[2] / 255 * 0.22);
+  pageMat.color.setRGB(sc.bot[0] / 255 * 0.10, sc.bot[1] / 255 * 0.10, sc.bot[2] / 255 * 0.10);
 
   const pcx = (P.x + P.w / 2) * K;
 
