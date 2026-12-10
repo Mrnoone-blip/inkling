@@ -442,7 +442,7 @@ key.shadow.camera.top = 6; key.shadow.camera.bottom = -4;
 key.shadow.camera.far = 30;
 key.shadow.bias = -0.002;
 scene.add(key); scene.add(key.target);
-const dropLight = new THREE.PointLight(0x5b8cff, 1.6, 9);
+const dropLight = new THREE.PointLight(0x5b8cff, 0.9, 9);
 scene.add(dropLight);
 /* cool rim from behind-left so the drop reads against the dark */
 const rim = new THREE.DirectionalLight(0x7fa8ff, 0.5);
@@ -540,9 +540,10 @@ const dropPts = [
   new THREE.Vector2(0.15, 0.3), new THREE.Vector2(0.06, 0.44), new THREE.Vector2(0, 0.5),
 ];
 const dropMat = new THREE.MeshPhysicalMaterial({
-  color: '#1e46c8', emissive: '#3d74ff', emissiveIntensity: 0.6,
-  roughness: 0.22, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.15,
+  color: '#0a1e66', emissive: '#3d74ff', emissiveIntensity: 0.85,
+  roughness: 0.3, metalness: 0.1, clearcoat: 0.8, clearcoatRoughness: 0.3,
 });
+dropMat.toneMapped = false;   // keep the hero saturated; ACES washes emissive to white
 const dropMesh = new THREE.Mesh(new THREE.LatheGeometry(dropPts, 26), dropMat);
 dropMesh.castShadow = true;
 scene.add(dropMesh);
