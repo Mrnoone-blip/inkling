@@ -53,7 +53,7 @@ const LEVEL = {
     { t: 'above',   x: 1230, y: 380 },
     { t: 'the',     x: 1470, y: 430 },
     { t: 'blank',   x: 1610, y: 470 },
-    { t: 'across',  x: 1960, y: 470 },
+    { t: 'across',  x: 1932, y: 470 },
     { t: 'the',     x: 2260, y: 450 },
     { t: 'page',    x: 2410, y: 470 },
   ],
