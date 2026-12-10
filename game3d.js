@@ -790,8 +790,11 @@ function sync3d(dt) {
   const targetLean = (P.dashT > 0 ? -0.09 : 0) + Math.max(-0.05, Math.min(0.05, -P.vy * 0.00004));
   camLean += (targetLean - camLean) * Math.min(1, 8 * dt);
   const swayX = Math.sin(S.time * 0.9) * 0.05, swayY = Math.sin(S.time * 1.3 + 1) * 0.035;
-  camera.position.set(pcx - 0.6 + swayX, 1.85 + swayY, 4.9);
-  camera.lookAt(pcx + 1.7, 0.35, 0);
+  const asp = camera.aspect || 1;
+  const lead = Math.max(0.45, Math.min(1.8, 2.4 * asp - 0.55));
+  const back = Math.max(0.4, Math.min(1.2, 1.3 * asp));
+  camera.position.set(pcx - back + swayX, 1.85 + swayY, 4.9);
+  camera.lookAt(pcx + lead, 0.35, 0);
   camera.rotation.z += camLean;
 
   // popups projected to DOM
