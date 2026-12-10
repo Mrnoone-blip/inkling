@@ -432,9 +432,9 @@ scene.background = new THREE.Color('#07070d');
 scene.fog = new THREE.Fog('#0e0e19', 6, 30);
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 80);
 
-const amb = new THREE.AmbientLight(0x33334d, 0.55);
+const amb = new THREE.AmbientLight(0x33334d, 0.25);
 scene.add(amb);
-const key = new THREE.DirectionalLight(0xfff2dd, 1.15);
+const key = new THREE.DirectionalLight(0xfff2dd, 0.85);
 key.castShadow = true;
 key.shadow.mapSize.set(1024, 1024);
 key.shadow.camera.left = -6; key.shadow.camera.right = 6;
@@ -442,10 +442,10 @@ key.shadow.camera.top = 6; key.shadow.camera.bottom = -4;
 key.shadow.camera.far = 30;
 key.shadow.bias = -0.002;
 scene.add(key); scene.add(key.target);
-const dropLight = new THREE.PointLight(0x5b8cff, 2.4, 9);
+const dropLight = new THREE.PointLight(0x5b8cff, 1.6, 9);
 scene.add(dropLight);
 /* cool rim from behind-left so the drop reads against the dark */
-const rim = new THREE.DirectionalLight(0x7fa8ff, 0.9);
+const rim = new THREE.DirectionalLight(0x7fa8ff, 0.5);
 rim.position.set(-6, 3, -4);
 scene.add(rim);
 
@@ -540,7 +540,7 @@ const dropPts = [
   new THREE.Vector2(0.15, 0.3), new THREE.Vector2(0.06, 0.44), new THREE.Vector2(0, 0.5),
 ];
 const dropMat = new THREE.MeshPhysicalMaterial({
-  color: '#3f6cff', emissive: '#6f9bff', emissiveIntensity: 1.1,
+  color: '#3f6cff', emissive: '#4d7dff', emissiveIntensity: 0.45,
   roughness: 0.22, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.15,
 });
 const dropMesh = new THREE.Mesh(new THREE.LatheGeometry(dropPts, 26), dropMat);
@@ -660,7 +660,7 @@ function sync3d(dt) {
   const fogC = mixRgb(sc.top, sc.bot, 0.25);
   scene.background.setRGB(sc.top[0] / 255, sc.top[1] / 255, sc.top[2] / 255);
   scene.fog.color.setRGB(fogC[0] / 255, fogC[1] / 255, fogC[2] / 255);
-  pageMat.color.setRGB(sc.bot[0] / 255 * 0.32, sc.bot[1] / 255 * 0.32, sc.bot[2] / 255 * 0.32);
+  pageMat.color.setRGB(sc.bot[0] / 255 * 0.22, sc.bot[1] / 255 * 0.22, sc.bot[2] / 255 * 0.22);
 
   const pcx = (P.x + P.w / 2) * K;
 
