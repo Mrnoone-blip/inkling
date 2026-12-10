@@ -429,10 +429,10 @@ renderer.toneMappingExposure = 1.12;
 renderer.outputEncoding = THREE.sRGBEncoding;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#07070d');
-scene.fog = new THREE.Fog('#0e0e19', 5, 26);
+scene.fog = new THREE.Fog('#0e0e19', 8, 38);
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 80);
 
-const amb = new THREE.AmbientLight(0x33334d, 0.85);
+const amb = new THREE.AmbientLight(0x33334d, 0.55);
 scene.add(amb);
 const key = new THREE.DirectionalLight(0xfff2dd, 1.15);
 key.castShadow = true;
@@ -442,7 +442,7 @@ key.shadow.camera.top = 6; key.shadow.camera.bottom = -4;
 key.shadow.camera.far = 30;
 key.shadow.bias = -0.002;
 scene.add(key); scene.add(key.target);
-const dropLight = new THREE.PointLight(0x5b8cff, 1.5, 8);
+const dropLight = new THREE.PointLight(0x5b8cff, 1.9, 9);
 scene.add(dropLight);
 /* cool rim from behind-left so the drop reads against the dark */
 const rim = new THREE.DirectionalLight(0x7fa8ff, 0.9);
@@ -474,41 +474,64 @@ function glyphTex(ch, color, glow) {
   glyphCache[k] = t;
   return t;
 }
-function wordTex(word, alt) {
-  ctx.font = '600 ' + FS + 'px ' + SERIF;
-  const wpx = Math.ceil(ctx.measureText(word).width) + 20;
+/* word baked at the exact aspect of the face it maps to: crisp, no blur-out */
+function faceTex(word, faceW, faceH, bg, fg, glow) {
+  const cw = Math.max(64, Math.round(faceW * 170)), chh = Math.max(32, Math.round(faceH * 170));
   const c = document.createElement('canvas');
-  c.width = wpx * 2; c.height = FS * 2 + 28;
+  c.width = cw; c.height = chh;
+  const b = c.getContext('2d');
+  b.fillStyle = bg; b.fillRect(0, 0, cw, chh);
+  let fs = chh * 0.62;
+  b.font = '600 ' + fs + 'px ' + SERIF;
+  const tw = b.measureText(word).width;
+  if (tw > cw * 0.88) { fs *= (cw * 0.88) / tw; b.font = '600 ' + fs + 'px ' + SERIF; }
+  b.textAlign = 'center'; b.textBaseline = 'middle';
+  if (glow) { b.shadowColor = glow; b.shadowBlur = chh * 0.16; }
+  b.fillStyle = fg;
+  b.fillText(word, cw / 2, chh / 2 + fs * 0.05);
+  b.shadowBlur = 0;
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 8;
+  return t;
+}
+/* transparent ghost word for the parallax field */
+function ghostTex(word) {
+  ctx.font = '600 ' + FS + 'px ' + SERIF;
+  const wpx = Math.ceil(ctx.measureText(word).width) + 24;
+  const c = document.createElement('canvas');
+  c.width = wpx * 2; c.height = FS * 2 + 24;
   const b = c.getContext('2d');
   b.font = '600 ' + FS * 2 + 'px ' + SERIF;
-  b.textBaseline = 'middle';
-  b.shadowColor = 'rgba(244,236,221,0.45)'; b.shadowBlur = 12;
-  b.fillStyle = alt ? '#f4ecdd' : 'rgba(242,234,216,0.85)';
-  b.fillText(word, 10, c.height / 2 + 4);
+  b.textAlign = 'center'; b.textBaseline = 'middle';
+  b.fillStyle = '#ffffff';
+  b.fillText(word, c.width / 2, c.height / 2 + 3);
   const t = new THREE.CanvasTexture(c);
   t.anisotropy = 4;
   return t;
 }
 
-const sideMat = new THREE.MeshStandardMaterial({ color: '#1a2650', roughness: 0.7 });
-const sideMat2 = new THREE.MeshStandardMaterial({ color: '#141d40', roughness: 0.75 });
-const topMat = new THREE.MeshStandardMaterial({ color: '#cfc5ae', roughness: 0.85 });
+const sideMat = new THREE.MeshStandardMaterial({ color: '#16204a', roughness: 0.7 });
+const sideMat2 = new THREE.MeshStandardMaterial({ color: '#101838', roughness: 0.75 });
+const PLAT_D = 1.25;                 // slab depth: chunky enough to read as 3D
 const platGroups = new Map();
 function makePlatGroup(p) {
   const g = new THREE.Group();
-  const tex = wordTex(p.word, p.alt);
-  const front = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, transparent: false });
-  const geo = new THREE.BoxGeometry(p.w * K, LETTER_H * K, 0.55);
-  const m = new THREE.Mesh(geo, [sideMat, sideMat, topMat, sideMat2, front, sideMat]);
+  const wU = p.w * K, hU = LETTER_H * K;
+  const frontTex = faceTex(p.word, wU, hU, '#1b2550', p.alt ? '#f4ecdd' : '#e6dcc4', 'rgba(91,140,255,0.5)');
+  const topTex = faceTex(p.word, wU, PLAT_D, '#e9e2d0', '#232c52', null);
+  const front = new THREE.MeshStandardMaterial({ map: frontTex, roughness: 0.65 });
+  const top = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.85 });
+  const geo = new THREE.BoxGeometry(wU, hU, PLAT_D);
+  const m = new THREE.Mesh(geo, [sideMat, sideMat, top, sideMat2, front, sideMat]);
   m.castShadow = true;
   g.add(m);
   g.position.set((p.x + p.w / 2) * K, WY(p.y) + LETTER_H * K / 2, 0);
   scene.add(g);
-  return { g, front, geo, tex };
+  return { g, front, top, geo, frontTex, topTex };
 }
 function dropPlatGroup(rec) {
   scene.remove(rec.g);
-  rec.geo.dispose(); rec.front.dispose(); rec.tex.dispose();
+  rec.geo.dispose(); rec.front.dispose(); rec.top.dispose(); rec.frontTex.dispose(); rec.topTex.dispose();
 }
 
 /* the Inkling: glossy lathe drop, emissive, point-lit */
@@ -517,7 +540,7 @@ const dropPts = [
   new THREE.Vector2(0.15, 0.3), new THREE.Vector2(0.06, 0.44), new THREE.Vector2(0, 0.5),
 ];
 const dropMat = new THREE.MeshPhysicalMaterial({
-  color: '#2c4fb8', emissive: '#5b8cff', emissiveIntensity: 0.5,
+  color: '#2c4fb8', emissive: '#5b8cff', emissiveIntensity: 0.75,
   roughness: 0.22, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.15,
 });
 const dropMesh = new THREE.Mesh(new THREE.LatheGeometry(dropPts, 26), dropMat);
@@ -550,12 +573,12 @@ for (let i = 0; i < 5; i++) {
 /* parallax drifting word field */
 const paraWords = [];
 const paraList = ['story', 'fable', 'myth', 'verse', 'prose', 'rhyme', 'epic', 'draft', 'ink', 'quill'];
-for (let i = 0; i < 10; i++) {
-  const depth = 6 + (i % 5) * 3.4;
-  const t = wordTex(paraList[i], i % 2 === 0);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(6 + (i % 3) * 2.4, 1.6),
-    new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.05 + (i % 3) * 0.02, depthWrite: false, color: '#8fa8e8' }));
-  m.position.set(i * 7 - 10, 0.6 + ((i * 37) % 100) / 100 * 3.2, -depth);
+for (let i = 0; i < 14; i++) {
+  const depth = 7 + (i % 5) * 3.8;
+  const t = ghostTex(paraList[i % paraList.length]);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(7 + (i % 3) * 3.2, 2.0),
+    new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.10 + (i % 3) * 0.05, depthWrite: false, blending: THREE.AdditiveBlending, color: '#5b8cff' }));
+  m.position.set(i * 6 - 14, 0.7 + ((i * 37) % 100) / 100 * 3.8, -depth);
   scene.add(m);
   paraWords.push({ m, depth, sp: 0.12 + (i % 4) * 0.05 });
 }
@@ -565,7 +588,7 @@ const floatSprites = new Map();
 function floatSprite(ch) {
   const sm = new THREE.SpriteMaterial({ map: glyphTex(ch, '#a8c1ff', '#5b8cff'), transparent: true, depthWrite: false });
   const sp = new THREE.Sprite(sm);
-  sp.scale.set(0.42, 0.42, 1);
+  sp.scale.set(0.5, 0.5, 1);
   scene.add(sp);
   return sp;
 }
@@ -574,7 +597,7 @@ function punctSprite(kind) {
   const col = kind === '!' ? '#f4ecdd' : '#a8c1ff';
   const sm = new THREE.SpriteMaterial({ map: glyphTex(kind, col, kind === '!' ? '#ffffff' : '#5b8cff'), transparent: true, depthWrite: false });
   const sp = new THREE.Sprite(sm);
-  sp.scale.set(0.5, 0.5, 1);
+  sp.scale.set(0.58, 0.58, 1);
   scene.add(sp);
   return sp;
 }
@@ -634,9 +657,10 @@ let camLean = 0, fovKick = 0, lastFlash = 0;
 const MILESTONES = [[50, '50 M - finding your voice'], [100, '100 M - in the flow'], [200, '200 M - unwritten no more'], [350, '350 M - a novel pace'], [500, '500 M - pure eloquence']];
 function sync3d(dt) {
   const sc = stageCols();
+  const fogC = mixRgb(sc.top, sc.bot, 0.4);
   scene.background.setRGB(sc.top[0] / 255, sc.top[1] / 255, sc.top[2] / 255);
-  scene.fog.color.setRGB(sc.bot[0] / 255, sc.bot[1] / 255, sc.bot[2] / 255);
-  pageMat.color.setRGB(sc.bot[0] / 255 * 1.2, sc.bot[1] / 255 * 1.2, sc.bot[2] / 255 * 1.2);
+  scene.fog.color.setRGB(fogC[0] / 255, fogC[1] / 255, fogC[2] / 255);
+  pageMat.color.setRGB(sc.bot[0] / 255 * 0.55, sc.bot[1] / 255 * 0.55, sc.bot[2] / 255 * 0.55);
 
   const pcx = (P.x + P.w / 2) * K;
 
@@ -659,7 +683,7 @@ function sync3d(dt) {
       let sp = floatSprites.get(L);
       if (!sp) { sp = floatSprite(L.ch); floatSprites.set(L, sp); }
       const bob = Math.sin(S.time * 2 + L.x) * 3;
-      sp.position.set((L.x + 8) * K, WY(L.y - 10) + bob * K, 0);
+      sp.position.set((L.x + 8) * K, WY(L.y - 10) + bob * K, 0.72);
     }
   }
   for (const [L, sp] of floatSprites) {
@@ -673,7 +697,7 @@ function sync3d(dt) {
     let sp = punctSprites.get(c);
     if (!sp) { sp = punctSprite(c.kind); punctSprites.set(c, sp); }
     const bob = Math.sin(S.time * 2.5 + c.x) * 3;
-    sp.position.set(c.x * K, WY(c.y - 10) + bob * K, 0);
+    sp.position.set(c.x * K, WY(c.y - 10) + bob * K, 0.72);
     const dim = (c.kind === '!' && c.used) || (c.kind === ';' && c.hit);
     sp.material.opacity = dim ? 0.3 : 1;
   }
@@ -684,9 +708,9 @@ function sync3d(dt) {
   // player
   const visible = S.mode === 'play' || S.mode === 'title' || S.mode === 'over' || S.mode === 'dead' || S.mode === 'dying';
   dropMesh.visible = visible;
-  dropMesh.position.set(pcx, WY(P.y + P.h), 0);
+  dropMesh.position.set(pcx, WY(P.y + P.h), 0.72);
   dropMesh.scale.set(P.sx * 1.18, P.sy * 1.18, P.sx * 1.18);
-  dropLight.position.set(pcx, WY(P.y + P.h) + 0.35, 0.6);
+  dropLight.position.set(pcx, WY(P.y + P.h) + 0.35, 1.3);
 
   // key light follows
   key.position.set(pcx + 3.5, 7, 5);
@@ -701,7 +725,7 @@ function sync3d(dt) {
     for (let i = 0; i < 80; i++) {
       const t = i < n ? trail[trail.length - 1 - i] : null;
       const a = t ? Math.min(1, t.life / 0.5) : 0;
-      pos[i * 3] = t ? t.x * K : 0; pos[i * 3 + 1] = t ? WY(t.y) : -50; pos[i * 3 + 2] = 0.05;
+      pos[i * 3] = t ? t.x * K : 0; pos[i * 3 + 1] = t ? WY(t.y) : -50; pos[i * 3 + 2] = 0.7;
       col[i * 3] = 0.36 * a; col[i * 3 + 1] = 0.51 * a; col[i * 3 + 2] = 1.0 * a;
     }
     trailPts.geometry.attributes.position.needsUpdate = true;
@@ -716,7 +740,7 @@ function sync3d(dt) {
     const tc = new THREE.Color();
     for (let i = 0; i < 320; i++) {
       const p = i < n ? particles[i] : null;
-      pos[i * 3] = p ? p.x * K : 0; pos[i * 3 + 1] = p ? WY(p.y) : -50; pos[i * 3 + 2] = 0.05;
+      pos[i * 3] = p ? p.x * K : 0; pos[i * 3 + 1] = p ? WY(p.y) : -50; pos[i * 3 + 2] = 0.7;
       if (p) {
         try { tc.set(p.col); } catch (e) { tc.set('#5b8cff'); }
         const a = Math.max(0, Math.min(1, p.life * 2));
@@ -733,7 +757,7 @@ function sync3d(dt) {
     const r = rings[i];
     if (r) {
       const p = 1 - r.life / r.maxL;
-      rm.position.set(r.x * K, WY(r.y), 0.1);
+      rm.position.set(r.x * K, WY(r.y), 0.75);
       const rad = (6 + r.max * p) * K;
       rm.scale.set(rad, rad, 1);
       rm.material.opacity = (1 - p) * 0.55;
@@ -766,8 +790,8 @@ function sync3d(dt) {
   const targetLean = (P.dashT > 0 ? -0.09 : 0) + Math.max(-0.05, Math.min(0.05, -P.vy * 0.00004));
   camLean += (targetLean - camLean) * Math.min(1, 8 * dt);
   const swayX = Math.sin(S.time * 0.9) * 0.05, swayY = Math.sin(S.time * 1.3 + 1) * 0.035;
-  camera.position.set(pcx + 0.4 + swayX, 1.15 + swayY, 4.6);
-  camera.lookAt(pcx + 2.6, 0.55, 0);
+  camera.position.set(pcx + 0.5 + swayX, 2.05 + swayY, 5.0);
+  camera.lookAt(pcx + 2.7, 0.2, 0);
   camera.rotation.z += camLean;
 
   // popups projected to DOM
@@ -845,4 +869,5 @@ function boot() {
 if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
   Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1600))]).then(boot);
 } else boot();
+window.__dbg = { scene, camera, renderer, platGroups, page };
 window.__inkling = { S, P, get plats() { return plats; }, get floats() { return floats; }, get punct() { return punct; }, tapDown, tapUp, newRun, step, revive, gameOver };
