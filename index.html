@@ -27,12 +27,118 @@
     transition:opacity .6s ease; pointer-events:none; }
   #veil span { font-family:'Fraunces Display', Georgia, serif; font-weight:600; font-size:28px;
     color:rgba(244,236,221,0.35); letter-spacing:0.04em; }
+
+  html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#07070d;
+    touch-action:none; overscroll-behavior:none; -webkit-user-select:none; user-select:none;
+    -webkit-tap-highlight-color:transparent; font-family:'Space Grotesk','Avenir Next','Segoe UI',system-ui,sans-serif; }
+  canvas { display:block; width:100%; height:100%; }
+  #veil { position:fixed; inset:0; background:#07070d; display:flex; align-items:center; justify-content:center;
+    transition:opacity .6s ease; pointer-events:none; z-index:40; }
+  #veil span { font-family:'Fraunces Display', Georgia, serif; font-weight:600; font-size:28px;
+    color:rgba(244,236,221,0.35); letter-spacing:0.04em; }
+  .layer { position:fixed; inset:0; pointer-events:none; opacity:0; transition:opacity .35s ease; z-index:10; }
+  .layer.show { opacity:1; }
+  /* HUD */
+  #hud { z-index:11; }
+  #inkWrap { position:absolute; top:14px; left:16px; }
+  #inkWrap .lbl { font-size:9px; font-weight:500; letter-spacing:3px; color:rgba(244,236,221,0.5); }
+  #gauge { width:118px; height:8px; margin-top:5px; border-radius:4px; background:rgba(244,236,221,0.10);
+    border:1px solid rgba(244,236,221,0.10); overflow:hidden; }
+  #gaugeFill { height:100%; width:100%; border-radius:4px;
+    background:linear-gradient(90deg,#2c4fb8,#5b8cff 60%,#a8c1ff);
+    box-shadow:0 0 8px rgba(91,140,255,0.55); transition:width .12s linear; }
+  #gauge.low #gaugeFill { background:linear-gradient(90deg,#8c2f2f,#e14b4b); animation:lowpulse .8s ease-in-out infinite; }
+  @keyframes lowpulse { 0%,100% { box-shadow:0 0 6px rgba(225,75,75,0.4); } 50% { box-shadow:0 0 16px rgba(225,75,75,0.9); } }
+  #dist { position:absolute; top:12px; left:50%; transform:translateX(-50%);
+    font-size:21px; font-weight:600; color:#f4ecdd; font-variant-numeric:tabular-nums; letter-spacing:0.02em; }
+  #muteBtn { position:absolute; top:10px; right:12px; width:36px; height:36px; border-radius:50%;
+    background:rgba(16,16,28,0.78); border:1px solid rgba(244,236,221,0.14);
+    display:flex; align-items:center; justify-content:center; pointer-events:auto; cursor:pointer; }
+  #muteBtn svg { width:16px; height:16px; stroke:rgba(244,236,221,0.85); fill:rgba(244,236,221,0.85); }
+  #muteBtn .slash { display:none; }
+  #muteBtn.muted .slash { display:block; }
+  /* title */
+  #titleOv { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; text-align:center; }
+  #titleOv .dropEl { position:absolute; left:50%; top:-40px; width:18px; height:26px; margin-left:-9px;
+    background:radial-gradient(circle at 35% 30%, #a8c1ff, #5b8cff 55%, #2c4fb8);
+    border-radius:50% 50% 55% 55% / 40% 40% 60% 60%; filter:drop-shadow(0 0 10px rgba(91,140,255,0.8)); }
+  #titleOv.show .dropEl { animation:dropfall .55s cubic-bezier(.5,0,.9,.6) forwards; }
+  @keyframes dropfall { to { top:30vh; } }
+  #titleOv .ring { position:absolute; left:50%; top:calc(30vh + 10px); width:20px; height:20px; margin:-10px;
+    border:2px solid rgba(168,193,255,0.8); border-radius:50%; opacity:0; }
+  #titleOv.show .ring { animation:shock .7s .5s ease-out forwards; }
+  @keyframes shock { 0% { opacity:.7; transform:scale(1); } 100% { opacity:0; transform:scale(22); } }
+  #titleOv .overline { margin-top:calc(30vh - 74px); font-size:11px; font-weight:500; letter-spacing:3.5px;
+    color:rgba(244,236,221,0.55); opacity:0; }
+  #titleOv.show .overline { animation:fadeup .5s .5s ease forwards; }
+  #titleOv h1 { margin:6px 0 0; font-family:'Fraunces Display',Georgia,serif; font-weight:600;
+    font-size:clamp(46px, 15vw, 84px); color:#f4ecdd; text-shadow:0 0 26px rgba(244,236,221,0.3); opacity:0; }
+  #titleOv.show h1 { animation:springin .7s .55s cubic-bezier(.2,1.5,.3,1) forwards; }
+  #titleOv h1 .dot { color:#5b8cff; text-shadow:0 0 18px rgba(91,140,255,0.9); }
+  @keyframes springin { 0% { opacity:0; transform:scale(.2); } 100% { opacity:1; transform:scale(1); } }
+  @keyframes fadeup { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  #titleOv .rule { width:112px; height:1px; background:rgba(244,236,221,0.5); margin-top:22px; opacity:0; }
+  #titleOv.show .rule { animation:fadeup .5s .8s ease forwards; }
+  #titleOv .cta { margin-top:calc(54vh - 30vh - 90px); padding:11px 32px; border-radius:19px;
+    font-size:14px; font-weight:600; letter-spacing:3px; color:#f4ecdd;
+    background:rgba(91,140,255,0.13); border:1px solid rgba(91,140,255,0.55); opacity:0; }
+  #titleOv.show .cta { animation:fadeup .5s .95s ease forwards, ctaPulse 2.6s 1.5s ease-in-out infinite; }
+  @keyframes ctaPulse { 0%,100% { box-shadow:0 0 0 rgba(91,140,255,0.0); } 50% { box-shadow:0 0 18px rgba(91,140,255,0.45); } }
+  #titleOv .micro { margin-top:34px; font-size:10.5px; letter-spacing:2px; line-height:2; color:rgba(244,236,221,0.62); opacity:0; }
+  #titleOv.show .micro { animation:fadeup .5s 1.1s ease forwards; }
+  #bestLine { margin-top:8px; font-size:10.5px; letter-spacing:2px; color:rgba(244,236,221,0.62); }
+  /* death */
+  #overOv { display:flex; align-items:center; justify-content:center; }
+  #overOv .panel { width:min(380px, calc(100vw - 40px)); padding:34px 28px 30px; border-radius:20px; text-align:center;
+    background:rgba(16,16,28,0.82); border:1px solid rgba(244,236,221,0.14);
+    box-shadow:0 18px 42px rgba(0,0,0,0.55); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+    transform:scale(.85); opacity:0; transition:transform .45s cubic-bezier(.2,1.4,.3,1), opacity .3s ease; }
+  #overOv.show .panel { transform:scale(1); opacity:1; }
+  #overTitle { margin:0; font-family:'Fraunces Display',Georgia,serif; font-weight:600; font-size:31px; color:#f4ecdd; }
+  #overOv .rule { width:80px; height:1px; background:rgba(244,236,221,0.16); margin:16px auto 0; }
+  #overScore { margin-top:14px; font-size:42px; font-weight:600; color:#a8c1ff; text-shadow:0 0 18px rgba(91,140,255,0.5); }
+  #overOv .lbl { margin-top:2px; font-size:9px; letter-spacing:3px; color:rgba(244,236,221,0.5); }
+  #overStats { margin-top:18px; font-size:11px; letter-spacing:2px; color:rgba(244,236,221,0.75); }
+  #overOv .cta { display:inline-block; margin-top:22px; padding:9px 26px; border-radius:17px;
+    font-size:12px; font-weight:600; letter-spacing:3px; color:#f4ecdd;
+    background:rgba(91,140,255,0.13); border:1px solid rgba(91,140,255,0.55);
+    animation:ctaPulse 2.6s ease-in-out infinite; }
+  /* popups */
+  #popups { z-index:9; }
+  .pop { position:absolute; transform:translate(-50%,-100%); font-size:13px; font-weight:600;
+    text-shadow:0 1px 6px rgba(0,0,0,0.7); transition:opacity .1s linear; }
 </style></head>
 <body>
 <canvas id="game"></canvas>
+<div id="popups" class="layer show"></div>
+<div id="hud" class="layer">
+  <div id="inkWrap"><div class="lbl">INK</div><div id="gauge"><div id="gaugeFill"></div></div></div>
+  <div id="dist">0 M</div>
+  <div id="muteBtn"><svg viewBox="0 0 24 24" stroke-width="2" fill="none"><path d="M9 18V6l10-2v12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/><line class="slash" x1="3" y1="3" x2="21" y2="21" stroke="rgba(244,236,221,0.6)"/></svg></div>
+</div>
+<div id="titleOv" class="layer">
+  <div class="dropEl"></div><div class="ring"></div>
+  <div class="overline">A DROP OF INK IN A WORLD MADE OF WORDS</div>
+  <h1>Inkling<span class="dot">.</span></h1>
+  <div class="rule"></div>
+  <div class="cta">TAP TO RUN</div>
+  <div class="micro">TAP TO JUMP &nbsp;·&nbsp; HOLD FOR HIGHER &nbsp;·&nbsp; DOUBLE-TAP IN AIR TO DASH<br>INK IS LIFE &nbsp;·&nbsp; ABSORB LETTERS &nbsp;·&nbsp; DON'T RUN DRY</div>
+  <div id="bestLine"></div>
+</div>
+<div id="overOv" class="layer">
+  <div class="panel">
+    <h2 id="overTitle">Off the page.</h2>
+    <div class="rule"></div>
+    <div id="overScore">0</div>
+    <div class="lbl">ELOQUENCE</div>
+    <div id="overStats"></div>
+    <div class="cta">TAP TO RUN AGAIN</div>
+  </div>
+</div>
 <div id="veil"><span>Inkling.</span></div>
-<script>/* failsafe: if boot() cannot lift the veil (stale cached game.js, font failure), lift it here */
+<script>/* failsafe: if boot() cannot lift the veil (stale cached script, font failure), lift it here */
 setTimeout(function(){var v=document.getElementById('veil');if(v&&v.style.opacity!=='0'){v.style.opacity='0';setTimeout(function(){if(v.parentNode)v.remove()},700)}},2500);</script>
-<script src="game.js?v=ee0cdc2d78"></script>
+<script src="three.min.js?v=912bc7c150"></script>
+<script src="game3d.js?v=3d08"></script>
 </body>
 </html>
