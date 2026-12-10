@@ -628,7 +628,7 @@ function drawTitle() {
   ctx.font = '400 14px ' + SANS; ctx.fillStyle = COL.paperDim;
   ctx.fillText('tap = jump · hold = higher · double-tap = dash', W / 2, H * 0.50 + 28);
   ctx.fillText('ink is life - absorb letters, don\'t run dry', W / 2, H * 0.50 + 48);
-  if (S.best) ctx.fillText('best ' + S.best, W / 2, H * 0.55 + 80);
+  if (S.best) ctx.fillText('best ' + S.best, W / 2, H * 0.50 + 70);
   ctx.textAlign = 'left';
 }
 
