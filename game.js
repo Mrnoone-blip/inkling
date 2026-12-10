@@ -167,7 +167,37 @@ function makePlat(word, x, y) {
     cx += lw;
   }
   p.w = cx - x;
+  bakePlat(p);
   return p;
+}
+/* bake the word as an extruded 3D letterform plate: cast shadow, depth faces, lit face */
+function bakePlat(p) {
+  try {
+    const BS = 2, MX = 26, MT = 56;
+    const bw = p.w + MX + 40, bh = LETTER_H + MT + 46;
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(bw * BS); c.height = Math.ceil(bh * BS);
+    const b = c.getContext('2d');
+    b.scale(BS, BS);
+    b.font = '600 ' + FS + 'px ' + SERIF;
+    // cast shadow on the page, down-right
+    b.fillStyle = 'rgba(2,3,8,0.4)';
+    b.shadowColor = 'rgba(2,3,8,0.55)'; b.shadowBlur = 12;
+    for (const L of p.letters) b.fillText(L.ch, L.x - p.x + MX + 10, L.base - p.y + MT + 17);
+    b.shadowBlur = 0;
+    // extrusion, down-left, light from top-right
+    for (let i = 7; i >= 1; i--) {
+      b.fillStyle = rgba(mixRgb(hexRgb('#0a0f24'), hexRgb('#2c4285'), i / 7), 1);
+      for (const L of p.letters) b.fillText(L.ch, L.x - p.x + MX - i * 1.6, L.base - p.y + MT + i * 2.0);
+    }
+    // lit face
+    b.shadowColor = 'rgba(244,236,221,0.28)'; b.shadowBlur = 10;
+    for (const L of p.letters) {
+      b.fillStyle = p.alt ? '#f4ecdd' : 'rgba(242,234,216,0.6)';
+      b.fillText(L.ch, L.x - p.x + MX, L.base - p.y + MT);
+    }
+    p.baked = { c, ox: MX, oy: MT };
+  } catch (e) { p.baked = null; }
 }
 function genChunk() {
   const ph = phase();
@@ -530,6 +560,16 @@ function draw() {
     ctx.fillStyle = i % 3 ? 'rgba(244,236,221,' + tw.toFixed(3) + ')' : rgba(sc.glow, tw * 1.4);
     ctx.beginPath(); ctx.arc(px, y, i % 4 === 0 ? 1.8 : 1.2, 0, Math.PI * 2); ctx.fill();
   }
+  // horizon haze + plane lines converging to a vanishing point
+  const hy = H * 0.30;
+  const fg = ctx.createLinearGradient(0, hy - 70, 0, hy + 190);
+  fg.addColorStop(0, rgba(sc.glow, 0)); fg.addColorStop(0.45, rgba(sc.glow, 0.14)); fg.addColorStop(1, rgba(sc.glow, 0));
+  ctx.fillStyle = fg; ctx.fillRect(0, hy - 70, W, 260);
+  ctx.strokeStyle = 'rgba(244,236,221,0.045)'; ctx.lineWidth = 1;
+  const vpX = W * 0.72;
+  for (let i = -2; i <= 6; i++) {
+    ctx.beginPath(); ctx.moveTo(vpX + i * W * 0.16, H + 20); ctx.lineTo(vpX, hy); ctx.stroke();
+  }
 
   ctx.save();
   ctx.translate(-camX + shx, yOff);
@@ -540,7 +580,7 @@ function draw() {
     ctx.beginPath(); ctx.moveTo(camX - 20, y); ctx.lineTo(camX + W + 20, y); ctx.stroke();
   }
 
-  // terrain words
+  // terrain words: baked 3D-extruded plates
   ctx.font = '600 ' + FS + 'px ' + SERIF;
   for (const p of plats) {
     if (p.x + p.w < camX - 40 || p.x > camX + W + 40) continue;
@@ -549,10 +589,14 @@ function draw() {
     ctx.translate(midX, p.y);
     ctx.rotate(p.wob * 0.02);
     ctx.translate(-midX, -p.y);
-    ctx.fillStyle = p.alt ? COL.paper : 'rgba(242,234,216,0.6)';
-    ctx.shadowColor = 'rgba(244,236,221,0.28)'; ctx.shadowBlur = 10;
-    for (const L of p.letters) ctx.fillText(L.ch, L.x, L.base);
-    ctx.shadowBlur = 0;
+    if (p.baked) {
+      ctx.drawImage(p.baked.c, p.x - p.baked.ox, p.y - p.baked.oy, p.baked.c.width / 2, p.baked.c.height / 2);
+    } else {
+      ctx.fillStyle = p.alt ? COL.paper : 'rgba(242,234,216,0.6)';
+      ctx.shadowColor = 'rgba(244,236,221,0.28)'; ctx.shadowBlur = 10;
+      for (const L of p.letters) ctx.fillText(L.ch, L.x, L.base);
+      ctx.shadowBlur = 0;
+    }
     ctx.restore();
   }
 
@@ -562,8 +606,11 @@ function draw() {
     for (const L of f.letters) {
       if (L.got || L.x < camX - 40 || L.x > camX + W + 40) continue;
       const bob = Math.sin(S.time * 2 + L.x) * 3;
+      ctx.fillStyle = 'rgba(16,24,52,0.9)';
+      ctx.fillText(L.ch, L.x - 5, L.y + bob + 6);
+      ctx.fillText(L.ch, L.x - 2.5, L.y + bob + 3);
       ctx.fillStyle = COL.inkHi;
-      ctx.shadowColor = COL.ink; ctx.shadowBlur = 12;
+      ctx.shadowColor = COL.ink; ctx.shadowBlur = 14;
       ctx.fillText(L.ch, L.x, L.y + bob);
       ctx.shadowBlur = 0;
     }
@@ -644,17 +691,23 @@ function draw() {
   // the inkling
   if (S.mode === 'play' || S.mode === 'title' || S.mode === 'over') {
     const cx = P.x + P.w / 2;
+    // cast shadow on the page
+    const psh = Math.max(0, Math.min(1, 1 - (520 - (P.y + P.h)) / 420));
+    if (psh > 0.02) {
+      ctx.fillStyle = 'rgba(2,3,8,' + (0.34 * psh).toFixed(3) + ')';
+      ctx.beginPath(); ctx.ellipse(cx, 528, 16 + (1 - psh) * 16, 5, 0, 0, Math.PI * 2); ctx.fill();
+    }
     // luminous halo
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const halo = ctx.createRadialGradient(cx, P.y + P.h / 2, 4, cx, P.y + P.h / 2, 72);
-    halo.addColorStop(0, 'rgba(91,140,255,0.34)'); halo.addColorStop(1, 'rgba(91,140,255,0)');
+    const halo = ctx.createRadialGradient(cx, P.y + P.h / 2, 4, cx, P.y + P.h / 2, 86);
+    halo.addColorStop(0, 'rgba(91,140,255,0.44)'); halo.addColorStop(1, 'rgba(91,140,255,0)');
     ctx.fillStyle = halo;
-    ctx.beginPath(); ctx.arc(cx, P.y + P.h / 2, 72, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, P.y + P.h / 2, 86, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     ctx.save();
     ctx.translate(cx, P.y + P.h);
-    ctx.scale(P.sx, P.sy);
+    ctx.scale(P.sx * 1.18, P.sy * 1.18);
     ctx.translate(-cx, -(P.y + P.h));
     ctx.beginPath();
     ctx.moveTo(cx, P.y - 6);
@@ -667,6 +720,12 @@ function draw() {
     ctx.fill(); ctx.shadowBlur = 0;
     ctx.beginPath(); ctx.ellipse(cx - 3.5, P.y + P.h * 0.34, 3, 4.5, -0.3, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fill();
+    // bright rim light on the upper-right edge
+    ctx.beginPath();
+    ctx.moveTo(cx + 1.5, P.y - 3);
+    ctx.quadraticCurveTo(P.x + P.w + 2.5, P.y + P.h * 0.42, cx + 2.5, P.y + P.h - 5);
+    ctx.strokeStyle = 'rgba(228,238,255,0.8)'; ctx.lineWidth = 1.6;
+    ctx.stroke();
     ctx.restore();
   }
 
