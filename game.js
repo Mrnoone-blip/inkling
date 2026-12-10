@@ -148,6 +148,7 @@ function genChunk() {
   do {
     const word = introI < INTRO.length ? INTRO[introI++] : WORDS[Math.floor(Math.random() * WORDS.length)];
     const p = makePlat(word, nextX, curY);
+    p.alt = platCount % 2; // alternate word shade so boundaries read
     plats.push(p); platCount++;
     if (!stripFirst) stripFirst = p;
     chainW += p.w; nextX += p.w;
@@ -475,7 +476,7 @@ function draw() {
     ctx.translate(midX, p.y);
     ctx.rotate(p.wob * 0.02);
     ctx.translate(-midX, -p.y);
-    ctx.fillStyle = COL.paper;
+    ctx.fillStyle = p.alt ? COL.paper : 'rgba(242,234,216,0.6)';
     ctx.shadowColor = 'rgba(242,234,216,0.35)'; ctx.shadowBlur = 8;
     for (const L of p.letters) ctx.fillText(L.ch, L.x, L.base);
     ctx.shadowBlur = 0;
@@ -622,11 +623,11 @@ function drawTitle() {
   const a = 0.55 + Math.sin(S.time * 3) * 0.35;
   ctx.globalAlpha = a;
   ctx.font = '600 20px ' + SANS; ctx.fillStyle = COL.paper;
-  ctx.fillText('tap to run', W / 2, H * 0.55);
+  ctx.fillText('tap to run', W / 2, H * 0.50);
   ctx.globalAlpha = 1;
   ctx.font = '400 14px ' + SANS; ctx.fillStyle = COL.paperDim;
-  ctx.fillText('tap = jump · hold = higher · double-tap = dash', W / 2, H * 0.55 + 30);
-  ctx.fillText('ink is life - absorb letters, don\'t run dry', W / 2, H * 0.55 + 52);
+  ctx.fillText('tap = jump · hold = higher · double-tap = dash', W / 2, H * 0.50 + 28);
+  ctx.fillText('ink is life - absorb letters, don\'t run dry', W / 2, H * 0.50 + 48);
   if (S.best) ctx.fillText('best ' + S.best, W / 2, H * 0.55 + 80);
   ctx.textAlign = 'left';
 }
