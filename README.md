@@ -33,14 +33,24 @@ Speed and gap complexity ramp with distance, Tetris-style. The first stretch
 is flat and gapless; the first gaps are tiny; dash-wide gaps only appear deep
 into a run, sized just beyond jump reach at your current speed.
 
+## Design & fonts
+
+Typography-led ink-and-paper aesthetic: Fraunces (display serif) for the
+wordmark and terrain, Space Grotesk for HUD and labels. Both are OFL-licensed,
+self-hosted and subsetted (latin + punctuation) - no CDN calls, works offline.
+Glassmorphism panels, spring-based UI motion, procedural paper grain.
+
+Font licenses: embedded as base64 data URIs inside `index.html` (fully offline, no external requests); OFL license texts in `OFL-fraunces.txt` and `OFL-spacegrotesk.txt`.
+
 ## Size breakdown
 
 | Part    | Size     |
 | ------- | -------- |
-| index.html | ~0.7 KB |
-| game.js    | ~24 KB  |
-| assets     | 0 (all procedural: text, vector, particles, WebAudio) |
-| **total**  | **~25 KB** |
+| index.html | ~1.7 KB |
+| game.js    | ~27 KB  |
+| fonts (2, subsetted woff2) | ~86 KB |
+| other assets | 0 (all procedural: text, vector, particles, WebAudio, grain) |
+| **total**  | **~115 KB** |
 
 ## Performance
 
