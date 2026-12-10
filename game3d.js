@@ -429,7 +429,7 @@ renderer.toneMappingExposure = 1.12;
 renderer.outputEncoding = THREE.sRGBEncoding;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#07070d');
-scene.fog = new THREE.Fog('#0e0e19', 8, 38);
+scene.fog = new THREE.Fog('#0e0e19', 6, 30);
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 80);
 
 const amb = new THREE.AmbientLight(0x33334d, 0.55);
@@ -442,7 +442,7 @@ key.shadow.camera.top = 6; key.shadow.camera.bottom = -4;
 key.shadow.camera.far = 30;
 key.shadow.bias = -0.002;
 scene.add(key); scene.add(key.target);
-const dropLight = new THREE.PointLight(0x5b8cff, 1.9, 9);
+const dropLight = new THREE.PointLight(0x5b8cff, 2.4, 9);
 scene.add(dropLight);
 /* cool rim from behind-left so the drop reads against the dark */
 const rim = new THREE.DirectionalLight(0x7fa8ff, 0.9);
@@ -540,7 +540,7 @@ const dropPts = [
   new THREE.Vector2(0.15, 0.3), new THREE.Vector2(0.06, 0.44), new THREE.Vector2(0, 0.5),
 ];
 const dropMat = new THREE.MeshPhysicalMaterial({
-  color: '#2c4fb8', emissive: '#5b8cff', emissiveIntensity: 0.75,
+  color: '#3f6cff', emissive: '#6f9bff', emissiveIntensity: 1.1,
   roughness: 0.22, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.15,
 });
 const dropMesh = new THREE.Mesh(new THREE.LatheGeometry(dropPts, 26), dropMat);
@@ -577,7 +577,7 @@ for (let i = 0; i < 14; i++) {
   const depth = 7 + (i % 5) * 3.8;
   const t = ghostTex(paraList[i % paraList.length]);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(7 + (i % 3) * 3.2, 2.0),
-    new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.10 + (i % 3) * 0.05, depthWrite: false, blending: THREE.AdditiveBlending, color: '#5b8cff' }));
+    new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.16 + (i % 3) * 0.06, depthWrite: false, blending: THREE.AdditiveBlending, color: '#5b8cff' }));
   m.position.set(i * 6 - 14, 0.7 + ((i * 37) % 100) / 100 * 3.8, -depth);
   scene.add(m);
   paraWords.push({ m, depth, sp: 0.12 + (i % 4) * 0.05 });
@@ -657,10 +657,10 @@ let camLean = 0, fovKick = 0, lastFlash = 0;
 const MILESTONES = [[50, '50 M - finding your voice'], [100, '100 M - in the flow'], [200, '200 M - unwritten no more'], [350, '350 M - a novel pace'], [500, '500 M - pure eloquence']];
 function sync3d(dt) {
   const sc = stageCols();
-  const fogC = mixRgb(sc.top, sc.bot, 0.4);
+  const fogC = mixRgb(sc.top, sc.bot, 0.25);
   scene.background.setRGB(sc.top[0] / 255, sc.top[1] / 255, sc.top[2] / 255);
   scene.fog.color.setRGB(fogC[0] / 255, fogC[1] / 255, fogC[2] / 255);
-  pageMat.color.setRGB(sc.bot[0] / 255 * 0.55, sc.bot[1] / 255 * 0.55, sc.bot[2] / 255 * 0.55);
+  pageMat.color.setRGB(sc.bot[0] / 255 * 0.32, sc.bot[1] / 255 * 0.32, sc.bot[2] / 255 * 0.32);
 
   const pcx = (P.x + P.w / 2) * K;
 
@@ -790,8 +790,8 @@ function sync3d(dt) {
   const targetLean = (P.dashT > 0 ? -0.09 : 0) + Math.max(-0.05, Math.min(0.05, -P.vy * 0.00004));
   camLean += (targetLean - camLean) * Math.min(1, 8 * dt);
   const swayX = Math.sin(S.time * 0.9) * 0.05, swayY = Math.sin(S.time * 1.3 + 1) * 0.035;
-  camera.position.set(pcx + 0.5 + swayX, 2.05 + swayY, 5.0);
-  camera.lookAt(pcx + 2.7, 0.2, 0);
+  camera.position.set(pcx - 0.6 + swayX, 1.85 + swayY, 4.9);
+  camera.lookAt(pcx + 1.7, 0.35, 0);
   camera.rotation.z += camLean;
 
   // popups projected to DOM
