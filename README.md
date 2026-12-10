@@ -1,10 +1,10 @@
 # INKLING
 
-*A drop of living ink in a world made of words.*
+*A drop of living ink sprinting across a world made of words.*
 
-**Stage 0 build: movement + ink economy + one test level ("First Draft").**
-This build exists to prove the feel. Letter/word physics, paint, the Red Pen,
-chapters, scoring, collectibles, audio, and menus land in Stages 1-3.
+One-touch endless runner. The sentence is the ground, ink is life, and the
+page never ends. Same world as the INKLING platformer spec, rebuilt around a
+single thumb after the Stage 0 feel test.
 
 ## Run it
 
@@ -14,29 +14,35 @@ after first load.
 
 ## Controls
 
-- **Move:** Arrow keys or A/D
-- **Jump:** Space / W / ArrowUp (hold for higher, release to cut)
-- **Ink-dash:** Shift (costs 8 ink, crosses gaps)
-- **Restart:** R
-- **Touch:** on-screen LEFT / RIGHT / JUMP / DASH buttons
+- **Tap / Space:** jump (hold for higher, release to cut)
+- **Double-tap / Shift:** ink-dash (costs 8 ink, crosses wide gaps)
+- **M or the note icon:** mute
+- **R:** restart from the game-over screen
 
-## The ink economy (Stage 0 numbers, per spec)
+## The ink economy
 
-- Max ink 100. Moving drains 0.5/s. Jumping costs 3. Dashing costs 8.
+- Max ink 100. Running drains 0.5/s. Jumping costs 3. Dashing costs 8.
 - Absorb floating letters to refill: +4 per letter, +15 for a whole word.
-- At 0 ink you dissolve. Death respawns at the start with 50 ink (semicolon
-  checkpoints arrive in Stage 1).
+- At 0 ink you dissolve. A semicolon is a checkpoint: death after touching one
+  revives you there with 50 ink, once.
+- Exclamation marks launch you. Periods are for later.
+
+## Endless difficulty
+
+Speed and gap complexity ramp with distance, Tetris-style. The first stretch
+is flat and gapless; the first gaps are tiny; dash-wide gaps only appear deep
+into a run, sized just beyond jump reach at your current speed.
 
 ## Size breakdown
 
 | Part    | Size     |
 | ------- | -------- |
 | index.html | ~0.7 KB |
-| game.js    | ~20 KB  |
-| assets     | 0 (all procedural: text, vector, particles) |
-| **total**  | **~21 KB** (target: under 10 MB) |
+| game.js    | ~24 KB  |
+| assets     | 0 (all procedural: text, vector, particles, WebAudio) |
+| **total**  | **~25 KB** |
 
 ## Performance
 
-Vanilla JS + Canvas 2D, fixed 60 Hz timestep, DPR-aware rendering capped at 2x,
-particle counts capped, pauses when the tab is hidden.
+Vanilla JS + Canvas 2D, fixed 60 Hz timestep, DPR capped at 2x, generated
+terrain pruned behind the camera, pauses when the tab is hidden.
